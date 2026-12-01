@@ -1,0 +1,4 @@
+/target
+
+# Don't want to save actual inputs
+/input/day*/real
