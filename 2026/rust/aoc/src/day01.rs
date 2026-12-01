@@ -4,44 +4,32 @@ use std::collections::HashMap;
 
 use crate::common::parse_ints;
 
-fn take_k<F>(input: &str, k: usize, comparator: F) -> u64
-where
-    F: Fn(&u64, &u64) -> Ordering,
-{
-    let counts: HashMap<i64, u64> =
-        parse_ints(input)
-            .iter()
-            .fold(HashMap::new(), |mut acc, &id| {
-                *acc.entry(id).or_insert(0) += 1;
-                acc
-            });
+/// Product of the first 'k` ids after sorting them by how often they appear,
+/// with `compare` deciding the ordering of the counts, i.e. k-highest or
+/// k-lowest.
+fn product_by_count(input: &str, k: usize, compare: impl Fn(&u64, &u64) -> Ordering) -> u64 {
+    let mut counts: HashMap<i64, u64> = HashMap::new();
 
-    let frequencies: HashMap<u64, Vec<i64>> =
-        counts
-            .into_iter()
-            .fold(HashMap::new(), |mut acc, (id, count)| {
-                acc.entry(count).or_insert_with(Vec::new).push(id);
-                acc
-            });
+    for id in parse_ints(input) {
+        *counts.entry(id).or_insert(0) += 1;
+    }
 
-    let mut by_count: Vec<(u64, Vec<i64>)> = frequencies.into_iter().collect();
-
-    by_count.sort_unstable_by(|a, b| comparator(&a.0, &b.0));
+    let mut by_count: Vec<(i64, u64)> = counts.into_iter().collect();
+    by_count.sort_unstable_by(|(_, a), (_, b)| compare(a, b));
 
     by_count
         .into_iter()
-        .flat_map(|(_, ids)| ids)
         .take(k)
-        .map(|id| id as u64)
+        .map(|(id, _)| u64::try_from(id).expect("ids should be non-negative"))
         .product()
 }
 
 pub fn part_one(input: &str) -> u64 {
-    take_k(input, 3, |a, b| b.cmp(a)) // highest count first
+    product_by_count(input, 3, |a, b| b.cmp(a)) // highest count first
 }
 
 pub fn part_two(input: &str) -> u64 {
-    take_k(input, 3, |a, b| a.cmp(b)) // lowest count first
+    product_by_count(input, 3, u64::cmp) // lowest count first
 }
 
 #[cfg(test)]
