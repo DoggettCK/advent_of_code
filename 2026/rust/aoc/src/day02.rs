@@ -1,70 +1,51 @@
 //! https://adventofcode.com/2026/day/2
 
-use std::collections::HashMap;
+const COLORS: &str = "roygbv";
+const RED: usize = 0;
 
-const KEY: &str = "roygbv";
+fn colors(input: &str) -> impl Iterator<Item = usize> {
+    input
+        .chars()
+        .map(|c| COLORS.find(c).expect("unknown color"))
+}
 
-fn build_lookup() -> [[u64; 6]; 6] {
-    let mut lookup: [[u64; 6]; 6] = [[0; 6]; 6];
-
-    lookup[0] = [6, 1, 2, 3, 4, 5];
-    for i in 1..=5 {
-        lookup[i] = lookup[i - 1]
-            .iter()
-            .cycle()
-            .skip(5)
-            .take(6)
-            .copied()
-            .collect::<Vec<u64>>()
-            .try_into()
-            .unwrap();
-    }
-
-    lookup
+/// steps from a `from` waypoint to the next `to` waypoint. Same color is a full
+/// lap (6 steps).
+fn distance(from: usize, to: usize) -> u64 {
+    ((to + 5 - from) % 6 + 1) as u64
 }
 
 pub fn part_one(input: &str) -> u64 {
-    let lookup = build_lookup();
+    let mut current = RED;
+    let mut total = 0;
 
-    let mut result: u64 = 0;
-    let mut current: char = KEY.chars().next().unwrap();
-
-    for c in input.chars().into_iter() {
-        let idx = KEY.find(c).unwrap();
-        result += lookup[KEY.find(current).unwrap()][idx];
-        current = c;
-    }
-
-    result
-}
-
-pub fn part_two(input: &str) -> u64 {
-    let lookup = build_lookup();
-    let mut result: u64 = 0;
-    let mut remaining: HashMap<char, u64> = HashMap::new();
-
-    for c in input.chars() {
-        *remaining.entry(c).or_insert(0) += 1;
-    }
-
-    let mut current: char = KEY.chars().next().unwrap();
-
-    while !remaining.is_empty() {
-        let distances = lookup[KEY.find(current).unwrap()];
-
-        let (next, d) = KEY
-            .chars()
-            .zip(distances)
-            .filter(|(c, _)| remaining.contains_key(c))
-            .max_by_key(|(_, d)| *d)
-            .unwrap();
-
-        let count = remaining.remove(&next).unwrap();
-        result += d + 6 * (count - 1);
+    for next in colors(input) {
+        total += distance(current, next);
         current = next;
     }
 
-    result
+    total
+}
+
+pub fn part_two(input: &str) -> u64 {
+    let mut counts = [0u64; 6];
+    let mut current = RED;
+    let mut total = 0;
+
+    for c in colors(input) {
+        counts[c] += 1;
+    }
+
+    while let Some(next) = (0..6)
+        .filter(|&c| counts[c] > 0)
+        .max_by_key(|&c| distance(current, c))
+    {
+        total += distance(current, next) + 6 * (counts[next] - 1);
+        counts[next] = 0;
+        current = next;
+    }
+
+    total
 }
 
 #[cfg(test)]
