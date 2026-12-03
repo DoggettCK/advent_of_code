@@ -5,93 +5,59 @@ use std::collections::HashSet;
 use crate::common::lines;
 
 pub fn part_one(input: &str) -> u64 {
-    let mut points: HashSet<(isize, isize)> = HashSet::new();
-    let mut candidates: HashSet<((isize, isize), (isize, isize))> = HashSet::new();
+    // axis-aligned squares have 45-degree diagonals
+    count_squares(input, |dr, dc| dr == dc)
+}
 
-    for (r, line) in lines(input).iter().enumerate() {
-        let r = r as isize;
-        let mut seen_this_line: HashSet<isize> = HashSet::new();
+pub fn part_two(input: &str) -> u64 {
+    // any diagonal is fine
+    count_squares(input, |_, _| true)
+}
 
-        for (c, ch) in line.chars().enumerate() {
-            if ch != '#' {
-                continue;
-            }
-            let c = c as isize;
-
-            // All previously seen points will have lower X/Y, figure out rects
-            for c1 in seen_this_line.iter() {
-                let top_left = (r, *c1);
-                let width = c - c1;
-                let bottom_right = (r + width, c);
-
-                candidates.insert((top_left, bottom_right));
-            }
-
-            points.insert((r, c));
-            seen_this_line.insert(c);
-        }
-    }
-
+/// pair points as square diags and check for the other two points by rotating
+/// the diagonal. `allow` filters which diagonal directions `(dr, dc)` to consider.
+fn count_squares(input: &str, allow: impl Fn(isize, isize) -> bool) -> u64 {
+    let points = parse(input);
     let mut count = 0;
 
-    for (top_left, bottom_right) in candidates {
-        let top_right = (top_left.0, bottom_right.1);
-        let bottom_left = (bottom_right.0, top_left.1);
+    for &(r1, c1) in &points {
+        for &(r2, c2) in &points {
+            let (dr, dc) = (r2 - r1, c2 - c1);
 
-        if points.contains(&top_left)
-            && points.contains(&top_right)
-            && points.contains(&bottom_left)
-            && points.contains(&bottom_right)
-        {
-            count += 1;
+            // only consider one direction of the diagonal, and only positive
+            // deltas, so we don't double-count squares
+            if dr <= 0 || dc < 0 || !allow(dr, dc) {
+                continue;
+            }
+
+            // odd sum means the other corners fall between grid cells, ignore them
+            if (dr + dc) % 2 != 0 {
+                continue;
+            }
+
+            let p3 = ((r1 + r2 - dc) / 2, (c1 + c2 + dr) / 2);
+            let p4 = ((r1 + r2 + dc) / 2, (c1 + c2 - dr) / 2);
+
+            if points.contains(&p3) && points.contains(&p4) {
+                count += 1;
+            }
         }
     }
 
     count
 }
 
-pub fn part_two(input: &str) -> u64 {
-    let mut points: HashSet<(isize, isize)> = HashSet::new();
-    let mut candidates: HashSet<((isize, isize), (isize, isize))> = HashSet::new();
-
-    for (r, line) in lines(input).iter().enumerate() {
-        let r = r as isize;
-
-        for (c, ch) in line.chars().enumerate() {
-            if ch != '#' {
-                continue;
-            }
-            let c = c as isize;
-
-            // pair with every earlier point, treating each pair as a diagonal
-            for &p1 in points.iter() {
-                candidates.insert((p1, (r, c)));
-            }
-
-            points.insert((r, c));
-        }
-    }
-
-    let mut count = 0;
-
-    for ((r1, c1), (r2, c2)) in candidates {
-        let (dr, dc) = (r2 - r1, c2 - c1);
-
-        // odd sum means the other corners fall between grid cells
-        if (dr + dc) % 2 != 0 {
-            continue;
-        }
-
-        let p3 = ((r1 + r2 - dc) / 2, (c1 + c2 + dr) / 2);
-        let p4 = ((r1 + r2 + dc) / 2, (c1 + c2 - dr) / 2);
-
-        if points.contains(&p3) && points.contains(&p4) {
-            count += 1;
-        }
-    }
-
-    // each square has two diagonals, so is counted twice
-    count / 2
+fn parse(input: &str) -> HashSet<(isize, isize)> {
+    lines(input)
+        .iter()
+        .enumerate()
+        .flat_map(|(r, line)| {
+            line.chars()
+                .enumerate()
+                .filter(|&(_, ch)| ch == '#')
+                .map(move |(c, _)| (r as isize, c as isize))
+        })
+        .collect()
 }
 
 #[cfg(test)]
