@@ -4,8 +4,12 @@
 use std::fs;
 use std::path::PathBuf;
 
-pub fn example(day: u8) -> String {
-    read(day, "example")
+/// Loads `input/dayNN/example`, or `input/dayNN/example_<n>` when `n` is given.
+pub fn example(day: u8, n: impl Into<Option<u8>>) -> String {
+    match n.into() {
+        Some(n) => read(day, &format!("example_{n}")),
+        None => read(day, "example"),
+    }
 }
 
 pub fn real(day: u8) -> String {

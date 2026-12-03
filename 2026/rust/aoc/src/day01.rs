@@ -40,13 +40,13 @@ mod tests {
 
     #[test]
     fn part_one() {
-        assert_eq!(super::part_one(&example(DAY)), 186276);
+        assert_eq!(super::part_one(&example(DAY, None)), 186276);
         assert_eq!(super::part_one(&real(DAY)), 239018234);
     }
 
     #[test]
     fn part_two() {
-        assert_eq!(super::part_two(&example(DAY)), 193050);
+        assert_eq!(super::part_two(&example(DAY, None)), 193050);
         assert_eq!(super::part_two(&real(DAY)), 136246968);
     }
 }
