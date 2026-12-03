@@ -56,7 +56,7 @@ mod tests {
 
     #[test]
     fn part_one() {
-        assert_eq!(super::part_one(&example(DAY)), 11);
+        assert_eq!(super::part_one(&example(DAY, None)), 11);
         assert_eq!(super::part_one("vbgyor"), 30);
         assert_eq!(super::part_one("vvvvvv"), 35);
         assert_eq!(super::part_one(&real(DAY)), 3559);
@@ -64,7 +64,7 @@ mod tests {
 
     #[test]
     fn part_two() {
-        // assert_eq!(super::part_two(&example(DAY)), 0);
+        // assert_eq!(super::part_two(&example(DAY, None)), 0);
         assert_eq!(super::part_two("rybryb"), 32);
         assert_eq!(super::part_two("vrvbvg"), 33);
         assert_eq!(super::part_two("groovyyoyo"), 55);
