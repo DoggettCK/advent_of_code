@@ -5,16 +5,18 @@ use std::collections::HashSet;
 use crate::common::lines;
 
 pub fn part_one(input: &str) -> u64 {
-    let mut points: HashSet<(usize, usize)> = HashSet::new();
-    let mut candidates: HashSet<((usize, usize), (usize, usize))> = HashSet::new();
+    let mut points: HashSet<(isize, isize)> = HashSet::new();
+    let mut candidates: HashSet<((isize, isize), (isize, isize))> = HashSet::new();
 
     for (r, line) in lines(input).iter().enumerate() {
-        let mut seen_this_line: HashSet<usize> = HashSet::new();
+        let r = r as isize;
+        let mut seen_this_line: HashSet<isize> = HashSet::new();
 
         for (c, ch) in line.chars().enumerate() {
             if ch != '#' {
                 continue;
             }
+            let c = c as isize;
 
             // All previously seen points will have lower X/Y, figure out rects
             for c1 in seen_this_line.iter() {
@@ -44,11 +46,52 @@ pub fn part_one(input: &str) -> u64 {
             count += 1;
         }
     }
+
     count
 }
 
-pub fn part_two(_input: &str) -> u64 {
-    todo!()
+pub fn part_two(input: &str) -> u64 {
+    let mut points: HashSet<(isize, isize)> = HashSet::new();
+    let mut candidates: HashSet<((isize, isize), (isize, isize))> = HashSet::new();
+
+    for (r, line) in lines(input).iter().enumerate() {
+        let r = r as isize;
+
+        for (c, ch) in line.chars().enumerate() {
+            if ch != '#' {
+                continue;
+            }
+            let c = c as isize;
+
+            // pair with every earlier point, treating each pair as a diagonal
+            for &p1 in points.iter() {
+                candidates.insert((p1, (r, c)));
+            }
+
+            points.insert((r, c));
+        }
+    }
+
+    let mut count = 0;
+
+    for ((r1, c1), (r2, c2)) in candidates {
+        let (dr, dc) = (r2 - r1, c2 - c1);
+
+        // odd sum means the other corners fall between grid cells
+        if (dr + dc) % 2 != 0 {
+            continue;
+        }
+
+        let p3 = ((r1 + r2 - dc) / 2, (c1 + c2 + dr) / 2);
+        let p4 = ((r1 + r2 + dc) / 2, (c1 + c2 - dr) / 2);
+
+        if points.contains(&p3) && points.contains(&p4) {
+            count += 1;
+        }
+    }
+
+    // each square has two diagonals, so is counted twice
+    count / 2
 }
 
 #[cfg(test)]
@@ -74,7 +117,14 @@ mod tests {
 
     #[test]
     fn part_two() {
-        assert_eq!(super::part_two(&example(DAY, None)), 0);
-        assert_eq!(super::part_two(&real(DAY)), 0);
+        assert_eq!(super::part_two(&example(DAY, 11)), 1);
+        assert_eq!(super::part_two(&example(DAY, 12)), 1);
+        assert_eq!(super::part_two(&example(DAY, 13)), 1);
+        assert_eq!(super::part_two(&example(DAY, 14)), 1);
+        assert_eq!(super::part_two(&example(DAY, 15)), 6);
+        assert_eq!(super::part_two(&example(DAY, 16)), 6);
+        assert_eq!(super::part_two(&example(DAY, 17)), 5);
+        assert_eq!(super::part_two(&example(DAY, 18)), 196);
+        assert_eq!(super::part_two(&real(DAY)), 893);
     }
 }
