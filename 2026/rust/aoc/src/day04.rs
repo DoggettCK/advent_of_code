@@ -1,60 +1,34 @@
 //! https://adventofcode.com/2026/day/4
 
-use crate::common::lines;
-
 pub fn part_one(input: &str) -> usize {
-    lines(input)
-        .into_iter()
+    input
+        .lines()
         .map(str::trim)
         .filter(|line| !line.is_empty())
         .map(|line| min_period(line.as_bytes()))
         .sum()
 }
 
-pub fn part_two(input: &str) -> u64 {
-    let bytes: Vec<u8> = input
-        .as_bytes()
-        .iter()
-        .copied()
-        .filter(|&b| match b {
-            b'?' | b'v' | b'r' | b'g' | b'b' | b'o' | b'y' => true,
-            _ => false,
-        })
-        .collect();
+pub fn part_two(input: &str) -> usize {
+    let bytes: Vec<u8> = input.bytes().filter(|b| b"?roygbv".contains(b)).collect();
 
-    min_period(&bytes) as u64
+    min_period(&bytes)
+}
+
+/// smallest instruction count whose repetition matches every known color
+fn min_period(s: &[u8]) -> usize {
+    (1..=s.len())
+        .find(|&p| period_works(s, p))
+        .unwrap_or(s.len())
 }
 
 fn period_works(s: &[u8], period: usize) -> bool {
-    let mut slots = vec![None; period];
+    let mut groups = vec![None; period];
 
-    for (i, &b) in s.iter().enumerate() {
-        if b == b'?' {
-            continue;
-        }
-
-        let slot = i % period;
-
-        match slots[slot] {
-            None => slots[slot] = Some(b),
-            Some(prev) if prev != b => return false,
-            _ => {}
-        }
-    }
-
-    true
-}
-
-fn min_period(s: &[u8]) -> usize {
-    let n = s.len();
-    for period in 1..=n {
-        if period_works(s, period) {
-            return period;
-        }
-    }
-
-    // period == n always works, so we should never reach here
-    s.len()
+    s.iter()
+        .enumerate()
+        .filter(|&(_, &b)| b != b'?')
+        .all(|(i, &b)| *groups[i % period].get_or_insert(b) == b)
 }
 
 #[cfg(test)]
