@@ -2,6 +2,8 @@
 
 use std::collections::HashSet;
 
+const MAX_VALUE: u64 = 9999;
+
 enum Button {
     Append { a: u64 },
     Multiply { a: u64 },
@@ -53,7 +55,7 @@ impl std::str::FromStr for Button {
     }
 }
 
-pub fn part_one(input: &str) -> u64 {
+fn reachable_sum(input: &str, max_presses: Option<usize>) -> u64 {
     let buttons: Vec<Button> = input
         .split_whitespace()
         .map(|t| t.parse().unwrap())
@@ -61,20 +63,27 @@ pub fn part_one(input: &str) -> u64 {
 
     let mut seen = HashSet::from([0]);
     let mut frontier = vec![0];
+    let mut presses: usize = 0;
 
-    for _ in 0..3 {
+    while !frontier.is_empty() && max_presses.is_none_or(|max| presses < max) {
         frontier = frontier
             .iter()
             .flat_map(|&n| buttons.iter().map(move |b| b.apply(n)))
-            .filter(|n| seen.insert(*n)) // only keep newly-seen numbers
+            .filter(|n| *n <= MAX_VALUE && seen.insert(*n)) // only keep newly-seen numbers
             .collect();
+
+        presses += 1;
     }
 
     seen.iter().sum()
 }
 
-pub fn part_two(_input: &str) -> u64 {
-    todo!()
+pub fn part_one(input: &str) -> u64 {
+    reachable_sum(input, Some(3))
+}
+
+pub fn part_two(input: &str) -> u64 {
+    reachable_sum(input, None)
 }
 
 #[cfg(test)]
@@ -91,7 +100,7 @@ mod tests {
 
     #[test]
     fn part_two() {
-        assert_eq!(super::part_two(&example(DAY, None)), 0);
-        assert_eq!(super::part_two(&real(DAY)), 0);
+        assert_eq!(super::part_two(&example(DAY, None)), 35332647);
+        assert_eq!(super::part_two(&real(DAY)), 41361389);
     }
 }
