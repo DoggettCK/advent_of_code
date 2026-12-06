@@ -1,7 +1,76 @@
 //! https://adventofcode.com/2026/day/5
 
-pub fn part_one(_input: &str) -> u64 {
-    todo!()
+use std::collections::HashSet;
+
+enum Button {
+    Append { a: u64 },
+    Multiply { a: u64 },
+    Divide { a: u64 },
+    Convert { a: u64, b: u64 },
+    Octal,
+    Backspace,
+}
+
+impl Button {
+    fn apply(&self, n: u64) -> u64 {
+        match *self {
+            Button::Append { a } => n * 10 + a,
+            Button::Multiply { a } => n * a,
+            Button::Divide { a } => n / a,
+            Button::Convert { a, b } => n
+                .to_string()
+                .replace(&a.to_string(), &b.to_string())
+                .parse()
+                .unwrap(),
+            Button::Octal => format!("{n:o}").parse().unwrap(),
+            Button::Backspace => n / 10,
+        }
+    }
+}
+
+impl std::str::FromStr for Button {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, String> {
+        let body = s
+            .strip_prefix('[')
+            .and_then(|s| s.strip_suffix(']'))
+            .ok_or_else(|| format!("bad button: {s}"))?;
+
+        let num = |t: &str| t.parse().map_err(|_| format!("bad number in {s}"));
+
+        Ok(match body {
+            "oct" => Button::Octal,
+            "bksp" => Button::Backspace,
+            _ if let Some(a) = body.strip_prefix('*') => Button::Multiply { a: num(a)? },
+            _ if let Some(a) = body.strip_prefix('/') => Button::Divide { a: num(a)? },
+            _ if let Some((a, b)) = body.split_once("->") => Button::Convert {
+                a: num(a)?,
+                b: num(b)?,
+            },
+            _ => Button::Append { a: num(body)? },
+        })
+    }
+}
+
+pub fn part_one(input: &str) -> u64 {
+    let buttons: Vec<Button> = input
+        .split_whitespace()
+        .map(|t| t.parse().unwrap())
+        .collect();
+
+    let mut seen = HashSet::from([0]);
+    let mut frontier = vec![0];
+
+    for _ in 0..3 {
+        frontier = frontier
+            .iter()
+            .flat_map(|&n| buttons.iter().map(move |b| b.apply(n)))
+            .filter(|n| seen.insert(*n)) // only keep newly-seen numbers
+            .collect();
+    }
+
+    seen.iter().sum()
 }
 
 pub fn part_two(_input: &str) -> u64 {
@@ -16,8 +85,8 @@ mod tests {
 
     #[test]
     fn part_one() {
-        assert_eq!(super::part_one(&example(DAY, None)), 0);
-        assert_eq!(super::part_one(&real(DAY)), 0);
+        assert_eq!(super::part_one(&example(DAY, None)), 4268);
+        assert_eq!(super::part_one(&real(DAY)), 23972);
     }
 
     #[test]
