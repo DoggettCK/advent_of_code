@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 
+/// Four-digit display limit
 const MAX_VALUE: u64 = 9999;
 
 enum Button {
@@ -55,35 +56,48 @@ impl std::str::FromStr for Button {
     }
 }
 
-fn reachable_sum(input: &str, max_presses: Option<usize>) -> u64 {
-    let buttons: Vec<Button> = input
-        .split_whitespace()
-        .map(|t| t.parse().unwrap())
-        .collect();
-
+/// Sums every reachable number from 0 by pressing at most `max_presses` buttons. `usize::MAX` for
+/// `max_presses` means no limit.
+///
+/// This is a BFS. Each round expands only the numbers first seen in the previous round. It stops
+/// when the press limit is hit, or when a round finds nothing new. A press whose result would go
+/// over `MAX_VALUE` does nothing, so those results are dropped. That cap also guarantees the search
+/// eventually ends.
+fn reachable_sum(buttons: Vec<Button>, max_presses: usize) -> u64 {
     let mut seen = HashSet::from([0]);
     let mut frontier = vec![0];
-    let mut presses: usize = 0;
 
-    while !frontier.is_empty() && max_presses.is_none_or(|max| presses < max) {
+    for _ in 0..max_presses {
+        if frontier.is_empty() {
+            break;
+        }
+
         frontier = frontier
             .iter()
             .flat_map(|&n| buttons.iter().map(move |b| b.apply(n)))
-            .filter(|n| *n <= MAX_VALUE && seen.insert(*n)) // only keep newly-seen numbers
+            .filter(|&n| n <= MAX_VALUE) // drop if button press will make output too big
+            .filter(|&n| seen.insert(n)) // only keep newly-seen numbers
             .collect();
-
-        presses += 1;
     }
 
-    seen.iter().sum()
+    seen.into_iter().sum()
+}
+
+fn parse_buttons(input: &str) -> Vec<Button> {
+    input
+        .split_whitespace()
+        .map(|t| t.parse().unwrap())
+        .collect()
 }
 
 pub fn part_one(input: &str) -> u64 {
-    reachable_sum(input, Some(3))
+    let buttons = parse_buttons(input);
+    reachable_sum(buttons, 3)
 }
 
 pub fn part_two(input: &str) -> u64 {
-    reachable_sum(input, None)
+    let buttons = parse_buttons(input);
+    reachable_sum(buttons, usize::MAX)
 }
 
 #[cfg(test)]
