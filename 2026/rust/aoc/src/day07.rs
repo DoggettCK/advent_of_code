@@ -2,6 +2,8 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+type Rules = Vec<(String, Rule)>;
+
 enum Rule {
     At(i64, i64),
     Offset { from: String, dx: i64, dy: i64 },
@@ -43,7 +45,8 @@ impl std::str::FromStr for Rule {
 }
 
 /// One linear equation: `sum(coef * variable) = rhs`. The x/y coords share the same coefficients,
-/// so each equation carries both right-hand sides.
+/// so each equation carries both right-hand sides. Everything is `i128` because elimination
+/// multiplies rows together before `combine` divides the common factor back out.
 #[derive(Clone)]
 struct Equation {
     coefs: BTreeMap<usize, i128>,
@@ -51,7 +54,7 @@ struct Equation {
 }
 
 impl Equation {
-    fn new(terms: &[(usize, i128)], rhs: [i64; 2]) -> Self {
+    fn new(terms: &[(usize, i128)], rhs: [i128; 2]) -> Self {
         let mut coefs = BTreeMap::new();
 
         for &(var, c) in terms {
@@ -60,10 +63,7 @@ impl Equation {
 
         coefs.retain(|_, c| *c != 0);
 
-        Equation {
-            coefs,
-            rhs: rhs.map(i128::from),
-        }
+        Equation { coefs, rhs }
     }
 
     /// Replaces `self` with `k_self * self + k_other * other`, then divides out the common factor
@@ -98,7 +98,7 @@ fn gcd(a: i128, b: i128) -> i128 {
     if b == 0 { a.abs() } else { gcd(b, a % b) }
 }
 
-fn parse_rules(input: &str) -> Vec<(String, Rule)> {
+fn parse_rules(input: &str) -> Rules {
     input
         .lines()
         .map(|line| {
@@ -122,9 +122,9 @@ fn build_equations(rules: &[(String, Rule)]) -> (Vec<Equation>, HashMap<String, 
         .map(|(name, rule)| {
             let s = id(name);
             match rule {
-                Rule::At(x, y) => Equation::new(&[(s, 1)], [*x, *y]),
+                Rule::At(x, y) => Equation::new(&[(s, 1)], [(*x).into(), (*y).into()]),
                 Rule::Offset { from, dx, dy } => {
-                    Equation::new(&[(s, 1), (id(from), -1)], [*dx, *dy])
+                    Equation::new(&[(s, 1), (id(from), -1)], [(*dx).into(), (*dy).into()])
                 }
                 Rule::Between(a, b) => Equation::new(&[(s, 2), (id(a), -1), (id(b), -1)], [0, 0]),
             }
@@ -134,35 +134,27 @@ fn build_equations(rules: &[(String, Rule)]) -> (Vec<Equation>, HashMap<String, 
     (equations, ids)
 }
 
-/// Gauss-Jordan elimination, one equation at a time. Every var ends up in at most one pivot row,
-/// and no pivot row mentions another pivot var. A name is located when its pivot row has no other
-/// vars left, and the division comes out whole.
-fn solve(rules: &[(String, Rule)]) -> HashMap<String, (i64, i64)> {
-    let (equations, ids) = build_equations(rules);
+/// Gauss-Jordan elimination, one equation at a time. Afterwards, each var has at most one pivot
+/// row, and no pivot row mentions another pivot var.
+fn eliminate(equations: Vec<Equation>) -> HashMap<usize, Equation> {
     let mut pivots: HashMap<usize, Equation> = HashMap::new();
 
     for mut eq in equations {
-        // sub out every var that already has a pivot row
-        let known: Vec<usize> = eq
-            .coefs
-            .keys()
-            .copied()
-            .filter(|v| pivots.contains_key(v))
-            .collect();
+        // Keep substituting until no pivot var is left in this equation
+        while let Some(var) = eq.coefs.keys().find(|v| pivots.contains_key(*v)).copied() {
+            let pivot = &pivots[&var];
+            let c = eq.coefs[&var];
 
-        for var in known {
-            if let Some(&c) = eq.coefs.get(&var) {
-                let pivot = &pivots[&var];
-                eq.combine(pivot, pivot.coefs[&var], -c);
-            }
+            eq.combine(pivot, pivot.coefs[&var], -c);
         }
 
-        //  nothing left means this equation told us nothing new
+        // Nothing left. A redundant rule reduces to `0 = 0`. Anything else contradicts the rest.
         let Some(&var) = eq.coefs.keys().next() else {
+            debug_assert_eq!(eq.rhs, [0, 0], "contradictory rule");
             continue;
         };
 
-        // remove the new pivot var from the existing pivot rows
+        // The new pivot var must disappear form the existing pivot rows
         for pivot in pivots.values_mut() {
             if let Some(&c) = pivot.coefs.get(&var) {
                 pivot.combine(&eq, eq.coefs[&var], -c);
@@ -172,26 +164,38 @@ fn solve(rules: &[(String, Rule)]) -> HashMap<String, (i64, i64)> {
         pivots.insert(var, eq);
     }
 
-    let located: HashMap<usize, (i64, i64)> = pivots
-        .into_iter()
-        .filter(|(var, eq)| eq.coefs.len() == 1 && eq.rhs.iter().all(|r| r % eq.coefs[var] == 0))
-        .map(|(var, eq)| {
+    pivots
+}
+
+/// A var is pinned down when its pivot row mentions nothing else and the value is a whole number
+/// that fits in an `i64`.
+fn located(pivots: &HashMap<usize, Equation>) -> HashMap<usize, (i64, i64)> {
+    pivots
+        .iter()
+        .filter(|(_, eq)| eq.coefs.len() == 1)
+        .filter_map(|(&var, eq)| {
             let c = eq.coefs[&var];
-            (var, ((eq.rhs[0] / c) as i64, (eq.rhs[1] / c) as i64))
+            let coord = |r: i128| (r % c == 0).then(|| i64::try_from(r / c).ok()).flatten();
+            Some((var, (coord(eq.rhs[0])?, coord(eq.rhs[1])?)))
         })
-        .collect();
+        .collect()
+}
+
+/// Coords of every name the rules pin down
+fn solve(input: &str) -> HashMap<String, (i64, i64)> {
+    let (equations, ids) = build_equations(&parse_rules(input));
+    let located = located(&eliminate(equations));
 
     ids.into_iter()
         .filter_map(|(name, i)| located.get(&i).map(|&p| (name, p)))
         .collect()
 }
-
 pub fn part_one(input: &str) -> (i64, i64) {
-    solve(&parse_rules(input))["SHOVEL"]
+    solve(input)["SHOVEL"]
 }
 
 pub fn part_two(input: &str) -> (i64, i64) {
-    solve(&parse_rules(input))["X"]
+    solve(input)["X"]
 }
 
 #[cfg(test)]
