@@ -1,56 +1,61 @@
 //! https://adventofcode.com/2026/day/8
 
+const PART_ONE_OFFSET: u64 = 0;
+const PART_TWO_OFFSET: u64 = 100_000_000_000_000;
+
 fn parse(input: &str) -> (&str, u64, u64) {
-    let (mut seed, mut start, mut length) = ("", 0, 0);
+    let (mut seed, mut start, mut length) = (None, None, None);
     for line in input.lines() {
         let (key, value) = line.split_once(": ").unwrap();
+
         match key {
-            "Seed" => seed = value,
-            "Password start" => start = value.parse().unwrap(),
-            "Password length" => length = value.parse().unwrap(),
+            "Seed" => seed = Some(value),
+            "Password start" => start = Some(value.parse().unwrap()),
+            "Password length" => length = Some(value.parse().unwrap()),
             _ => panic!("unexpected line: {line}"),
         }
     }
 
-    (seed, start, length)
+    (
+        seed.expect("missing seed"),
+        start.expect("missing start"),
+        length.expect("missing length"),
+    )
 }
 
-fn char_at(seed: &[u8], p: u64) -> u8 {
+/// Largest `n` with `n(n+1)/2 <= q`, from the positive root of `n*n + n - 2q = 0`.
+fn triangular_root(q: u64) -> u64 {
+    ((1 + 8 * q).isqrt() - 1) / 2
+}
+
+fn char_at(seed: &[u8], mut p: u64) -> u8 {
     let l = seed.len() as u64;
 
-    if p < l {
-        return seed[p as usize];
+    while p >= l {
+        let q = p - l; // distance past end of seed
+        let n = triangular_root(q);
+        let j = q - n * (n + 1) / 2; // how far into block n are we?
+        p = 2 * n - j; // block n is chars[n..=2n] reversed
     }
 
-    let q = p - l; // distance past end of seed
-    // block starts at n(n+1)/2, measured in q
-    // find largest n such that n(n+1)/2 <= q
-    // n*n + n - 2q <= 0
-    // quadratic formula => n = (-1 + sqrt(1 + 8q)) / 2
-    let n = ((1 + 8 * q).isqrt() - 1) / 2;
-    // how far into block n are we?
-    let j = q - n * (n + 1) / 2;
-
-    // block n is the reverse of chars[n..=2n],
-    // so the char at offset j is chars[2n - j]
-    char_at(seed, 2 * n - j)
+    seed[p as usize]
 }
 
 fn solve(input: &str, offset: u64) -> String {
     let (seed, start, length) = parse(input);
-    let start = start + offset;
+    let first = start + offset - 1;
 
-    (start..start + length)
-        .map(|i| char_at(seed.as_bytes(), i - 1) as char) // puzzle is 1-indexed
+    (first..first + length)
+        .map(|p| char_at(seed.as_bytes(), p) as char)
         .collect()
 }
 
 pub fn part_one(input: &str) -> String {
-    solve(input, 0)
+    solve(input, PART_ONE_OFFSET)
 }
 
 pub fn part_two(input: &str) -> String {
-    solve(input, 100_000_000_000_000)
+    solve(input, PART_TWO_OFFSET)
 }
 
 #[cfg(test)]
