@@ -1,6 +1,6 @@
 //! https://adventofcode.com/2026/day/8
 
-fn parse(input: &str) -> (&str, usize, usize) {
+fn parse(input: &str) -> (&str, u64, u64) {
     let (mut seed, mut start, mut length) = ("", 0, 0);
     for line in input.lines() {
         let (key, value) = line.split_once(": ").unwrap();
@@ -36,29 +36,21 @@ fn char_at(seed: &[u8], p: u64) -> u8 {
     char_at(seed, 2 * n - j)
 }
 
-pub fn part_one(input: &str) -> String {
+fn solve(input: &str, offset: u64) -> String {
     let (seed, start, length) = parse(input);
+    let start = start + offset;
 
-    let mut n = 0;
-    let mut chars: Vec<char> = seed.chars().collect();
+    (start..start + length)
+        .map(|i| char_at(seed.as_bytes(), i - 1) as char) // puzzle is 1-indexed
+        .collect()
+}
 
-    while chars.len() < start + length {
-        let mut chunk: Vec<char> = chars[n..=2 * n].to_vec();
-        chunk.reverse();
-        chars.extend(chunk);
-        n += 1;
-    }
-
-    chars[(start - 1)..(start + length - 1)].iter().collect()
+pub fn part_one(input: &str) -> String {
+    solve(input, 0)
 }
 
 pub fn part_two(input: &str) -> String {
-    let (seed, start, length) = parse(input);
-    let start = start as u64 + 100_000_000_000_000;
-
-    (start..start + length as u64)
-        .map(|i| char_at(seed.as_bytes(), i - 1) as char) // puzzle is 1-indexed
-        .collect()
+    solve(input, 100_000_000_000_000)
 }
 
 #[cfg(test)]
