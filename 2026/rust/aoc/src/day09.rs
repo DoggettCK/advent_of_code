@@ -84,6 +84,7 @@ struct Grid {
     cells: Vec<Cell>,
     width: usize,
     height: usize,
+    loop_len: usize, // number of non-Wall cells/length of final loop
 }
 
 impl Grid {
@@ -143,31 +144,41 @@ impl Grid {
         }
     }
 
-    fn propagate(mut self) -> Option<Self> {
-        loop {
-            let mut changed = false;
+    /// Part 1: deduce everything that's forced, starting from every cell.
+    fn propagate_all(self) -> Option<Self> {
+        let seeds = (0..self.cells.len()).collect();
+        self.propagate(seeds).map(|(grid, _)| grid)
+    }
 
-            for idx in 0..self.cells.len() {
-                let Cell::Damaged = self.cells[idx] else {
-                    continue;
-                };
+    /// Part 2: fill in every damaged trace so the board forms one closed loop.
+    fn solve(self) -> Option<Self> {
+        let all: Vec<usize> = (0..self.cells.len()).collect();
+        self.search(all.clone(), all)
+    }
 
-                match self.deduce(idx) {
-                    Deduction::Forced(shape) => {
-                        self.cells[idx] = Cell::Trace(shape);
-                        changed = true;
-                    }
-                    Deduction::Open => {}
-                    Deduction::Contradiction => return None,
-                }
+    fn propagate(mut self, seeds: Vec<usize>) -> Option<(Self, Vec<usize>)> {
+        let mut stack = seeds;
+        let mut forced = vec![];
+
+        while let Some(idx) = stack.pop() {
+            if self.cells[idx] != Cell::Damaged {
+                continue;
             }
 
-            if !changed {
-                break;
+            match self.deduce(idx) {
+                Deduction::Forced(shape) => {
+                    self.cells[idx] = Cell::Trace(shape);
+                    forced.push(idx);
+                    for dir in [N, E, S, W] {
+                        stack.push(self.neighbor(idx, dir));
+                    }
+                }
+                Deduction::Open => {}
+                Deduction::Contradiction => return None,
             }
         }
 
-        Some(self)
+        Some((self, forced))
     }
 
     fn walk(&self, start: usize, mut dir: u8, visited: &mut [bool]) -> Walk {
@@ -195,15 +206,10 @@ impl Grid {
         }
     }
 
-    fn has_premature_loop(&self) -> bool {
-        let target = self
-            .cells
-            .iter()
-            .filter(|&&cell| cell != Cell::Wall)
-            .count();
+    fn has_premature_loop(&self, starts: Vec<usize>) -> bool {
         let mut visited = vec![false; self.cells.len()];
 
-        for idx in 0..self.cells.len() {
+        for idx in starts {
             if visited[idx] {
                 continue;
             }
@@ -216,7 +222,7 @@ impl Grid {
             let second = dirs ^ first;
 
             match self.walk(idx, first, &mut visited) {
-                Walk::Closed(len) if len < target => return true,
+                Walk::Closed(len) if len < self.loop_len => return true,
                 Walk::Closed(_) => {}
                 Walk::Open => {
                     self.walk(idx, second, &mut visited);
@@ -256,11 +262,41 @@ impl Grid {
         }
         cells.extend(std::iter::repeat_n(Cell::Wall, width));
 
+        let loop_len = cells.iter().filter(|&&cell| cell != Cell::Wall).count();
+
         Grid {
             cells,
             width,
             height,
+            loop_len,
         }
+    }
+
+    fn search(self, seeds: Vec<usize>, mut loop_starts: Vec<usize>) -> Option<Self> {
+        let Some((grid, forced)) = self.propagate(seeds) else {
+            return None;
+        };
+
+        loop_starts.extend(forced);
+
+        if grid.has_premature_loop(loop_starts) {
+            return None;
+        }
+
+        let damaged = grid.cells.iter().position(|&cell| cell == Cell::Damaged);
+
+        let Some(idx) = damaged else {
+            // nothing left to guess, no premature loop, it's one closed loop
+            return Some(grid);
+        };
+
+        grid.candidates(idx).find_map(|shape| {
+            let mut next = grid.clone();
+            next.cells[idx] = Cell::Trace(shape);
+
+            let seeds = [N, E, S, W].map(|dir| next.neighbor(idx, dir)).to_vec();
+            next.search(seeds, vec![idx])
+        })
     }
 }
 
@@ -287,34 +323,16 @@ fn opposite(dir: u8) -> u8 {
     }
 }
 
-fn solve(grid: Grid) -> Option<Grid> {
-    let grid = grid.propagate()?;
-
-    if grid.has_premature_loop() {
-        return None;
-    }
-
-    let Some(idx) = grid.cells.iter().position(|&cell| cell == Cell::Damaged) else {
-        // nothing left to guess, no premature loop, it's one closed loop
-        return Some(grid);
-    };
-
-    grid.candidates(idx).find_map(|shape| {
-        let mut next = grid.clone();
-        next.cells[idx] = Cell::Trace(shape);
-        solve(next)
-    })
-}
-
 pub fn part_one(input: &str) -> u64 {
     Grid::parse(input)
-        .propagate()
+        .propagate_all()
         .expect("input is consistent")
         .printing_time()
 }
 
 pub fn part_two(input: &str) -> u64 {
-    solve(Grid::parse(input))
+    Grid::parse(input)
+        .solve()
         .expect("input has a solution")
         .printing_time()
 }
