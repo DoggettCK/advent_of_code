@@ -231,6 +231,8 @@ mod tests {
     #[test]
     fn part_one() {
         assert_eq!(super::part_one(&example(DAY, None)), 290521);
+        assert_eq!(super::part_one(&example(DAY, 2)), 50104);
+        assert_eq!(super::part_one(&example(DAY, 3)), 1853455);
         assert_eq!(super::part_one(&real(DAY)), 8008943636);
     }
 
