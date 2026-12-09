@@ -23,7 +23,8 @@ const N: u8 = 1;
 const E: u8 = 2;
 const S: u8 = 4;
 const W: u8 = 8;
-const SHAPE_CHARS: [(u8, char, u64); 6] = [
+
+const SHAPES: [(u8, char, u64); 6] = [
     (N | S, '|', 2),
     (E | W, '-', 3),
     (E | S, 'F', 5),
@@ -31,6 +32,14 @@ const SHAPE_CHARS: [(u8, char, u64); 6] = [
     (N | E, 'L', 11),
     (N | W, 'J', 13),
 ];
+
+/// (symbol, base cost) for a direction mask, if it's a valid shape.
+fn shape(dirs: u8) -> Option<(char, u64)> {
+    SHAPES
+        .into_iter()
+        .find(|&(d, _, _)| d == dirs)
+        .map(|(_, symbol, cost)| (symbol, cost))
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Cell {
@@ -44,20 +53,14 @@ impl Cell {
         match self {
             Cell::Wall => '#',
             Cell::Damaged => '.',
-            Cell::Trace(mask) => SHAPE_CHARS
-                .iter()
-                .find(|(m, _, _)| *m == mask)
-                .map_or('?', |(_, c, _)| *c),
+            Cell::Trace(dirs) => shape(dirs).map_or('?', |(symbol, _)| symbol),
         }
     }
 
-    fn base_cost(self) -> u64 {
+    fn base_cost(self) -> Option<u64> {
         match self {
-            Cell::Trace(mask) => SHAPE_CHARS
-                .iter()
-                .find(|(m, _, _)| *m == mask)
-                .map_or(0, |(_, _, c)| *c) as u64,
-            _ => 0,
+            Cell::Trace(dirs) => Some(shape(dirs).expect("valid trace shape").1),
+            _ => None,
         }
     }
 }
@@ -67,13 +70,11 @@ impl From<char> for Cell {
         match c {
             '#' => Cell::Wall,
             '.' => Cell::Damaged,
-            'F' => Cell::Trace(E | S),
-            '7' => Cell::Trace(S | W),
-            'J' => Cell::Trace(N | W),
-            'L' => Cell::Trace(N | E),
-            '|' => Cell::Trace(N | S),
-            '-' => Cell::Trace(E | W),
-            _ => panic!("Unexpected character in input: {c:?}"),
+            _ => SHAPES
+                .into_iter()
+                .find(|&(_, symbol, _)| symbol == c)
+                .map(|(dirs, _, _)| Cell::Trace(dirs))
+                .unwrap_or_else(|| panic!("Unexpected character in input: {c:?}")),
         }
     }
 }
@@ -98,19 +99,11 @@ impl Grid {
     }
 
     fn edge(&self, idx: usize, dir: u8) -> Connectable {
-        let neighbor_idx = self.neighbor(idx, dir);
-        let neighbor_cell = self.cells[neighbor_idx];
-
-        match neighbor_cell {
+        match self.cells[self.neighbor(idx, dir)] {
             Cell::Wall => Connectable::No,
             Cell::Damaged => Connectable::Unknown,
-            Cell::Trace(mask) => {
-                if mask & opposite(dir) != 0 {
-                    Connectable::Yes
-                } else {
-                    Connectable::No
-                }
-            }
+            Cell::Trace(dirs) if dirs & opposite(dir) != 0 => Connectable::Yes,
+            Cell::Trace(_) => Connectable::No,
         }
     }
 
@@ -134,7 +127,7 @@ impl Grid {
     fn candidates(&self, idx: usize) -> impl Iterator<Item = u8> + use<> {
         let (yes, no) = self.constraints(idx);
 
-        SHAPE_CHARS
+        SHAPES
             .into_iter()
             .map(|(shape, _, _)| shape)
             .filter(move |shape| shape & yes == yes && shape & no == 0)
@@ -150,7 +143,7 @@ impl Grid {
         }
     }
 
-    fn propagate(&mut self) -> Option<&mut Self> {
+    fn propagate(mut self) -> Option<Self> {
         loop {
             let mut changed = false;
 
@@ -192,10 +185,10 @@ impl Grid {
 
             match self.cells[idx] {
                 Cell::Damaged => return Walk::Open,
-                Cell::Trace(mask) => {
+                Cell::Trace(dirs) => {
                     visited[idx] = true;
                     len += 1;
-                    dir = mask & !opposite(dir);
+                    dir = dirs & !opposite(dir);
                 }
                 Cell::Wall => unreachable!(),
             }
@@ -215,12 +208,12 @@ impl Grid {
                 continue;
             }
 
-            let Cell::Trace(mask) = self.cells[idx] else {
+            let Cell::Trace(dirs) = self.cells[idx] else {
                 continue;
             };
 
-            let first = mask & mask.wrapping_neg();
-            let second = mask ^ first;
+            let first = dirs & dirs.wrapping_neg();
+            let second = dirs ^ first;
 
             match self.walk(idx, first, &mut visited) {
                 Walk::Closed(len) if len < target => return true,
@@ -234,16 +227,6 @@ impl Grid {
         false
     }
 
-    fn is_single_loop(&self) -> bool {
-        for idx in 0..self.cells.len() {
-            if let Cell::Damaged = self.cells[idx] {
-                return false;
-            }
-        }
-
-        !self.has_premature_loop()
-    }
-
     fn position_factor(&self, idx: usize) -> u64 {
         let row = idx / self.width - 1;
         let col = idx % self.width - 1;
@@ -251,15 +234,33 @@ impl Grid {
         (1 + row + 1000 * col) as u64
     }
 
-    fn sum_position_factors(&self) -> u64 {
+    fn printing_time(&self) -> u64 {
         self.cells
             .iter()
             .enumerate()
-            .filter_map(|(idx, cell)| match cell {
-                Cell::Trace(_) => Some(self.position_factor(idx) * cell.base_cost()),
-                _ => None,
-            })
+            .filter_map(|(idx, cell)| Some(cell.base_cost()? * self.position_factor(idx)))
             .sum()
+    }
+
+    fn parse(input: &str) -> Self {
+        // putting a border of # around the grid makes it easier to handle edge cases
+        let width = input.lines().next().unwrap().len() + 2;
+        let height = input.lines().count() + 2;
+        let mut cells = Vec::with_capacity(width * height);
+
+        cells.extend(std::iter::repeat_n(Cell::Wall, width));
+        for line in input.lines() {
+            cells.push(Cell::Wall);
+            cells.extend(line.chars().map(Cell::from));
+            cells.push(Cell::Wall);
+        }
+        cells.extend(std::iter::repeat_n(Cell::Wall, width));
+
+        Grid {
+            cells,
+            width,
+            height,
+        }
     }
 }
 
@@ -276,27 +277,6 @@ impl fmt::Display for Grid {
     }
 }
 
-fn parse(input: &str) -> Grid {
-    // putting a border of # around the grid makes it easier to handle edge cases
-    let width = input.lines().next().unwrap().len() + 2;
-    let height = input.lines().count() + 2;
-    let mut cells = Vec::with_capacity(width * height);
-
-    cells.extend(std::iter::repeat_n(Cell::Wall, width));
-    for line in input.lines() {
-        cells.push(Cell::Wall);
-        cells.extend(line.chars().map(Cell::from));
-        cells.push(Cell::Wall);
-    }
-    cells.extend(std::iter::repeat_n(Cell::Wall, width));
-
-    Grid {
-        cells,
-        width,
-        height,
-    }
-}
-
 fn opposite(dir: u8) -> u8 {
     match dir {
         N => S,
@@ -307,40 +287,36 @@ fn opposite(dir: u8) -> u8 {
     }
 }
 
-fn solve(mut grid: Grid) -> Option<Grid> {
-    grid.propagate()?;
+fn solve(grid: Grid) -> Option<Grid> {
+    let grid = grid.propagate()?;
 
     if grid.has_premature_loop() {
         return None;
     }
 
-    let Some(idx) = grid.cells.iter().position(|cell| *cell == Cell::Damaged) else {
-        return grid.is_single_loop().then_some(grid);
+    let Some(idx) = grid.cells.iter().position(|&cell| cell == Cell::Damaged) else {
+        // nothing left to guess, no premature loop, it's one closed loop
+        return Some(grid);
     };
 
-    for shape in grid.candidates(idx) {
+    grid.candidates(idx).find_map(|shape| {
         let mut next = grid.clone();
         next.cells[idx] = Cell::Trace(shape);
-
-        if let Some(solved) = solve(next) {
-            return Some(solved);
-        }
-    }
-
-    None
+        solve(next)
+    })
 }
 
 pub fn part_one(input: &str) -> u64 {
-    parse(input)
+    Grid::parse(input)
         .propagate()
         .expect("input is consistent")
-        .sum_position_factors()
+        .printing_time()
 }
 
 pub fn part_two(input: &str) -> u64 {
-    solve(parse(input))
+    solve(Grid::parse(input))
         .expect("input has a solution")
-        .sum_position_factors()
+        .printing_time()
 }
 
 #[cfg(test)]
