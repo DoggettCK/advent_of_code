@@ -126,7 +126,7 @@ impl Grid {
         None
     }
 
-    fn propagate(&mut self) {
+    fn propagate(&mut self) -> &mut Self {
         loop {
             let mut changed = false;
 
@@ -146,6 +146,8 @@ impl Grid {
                 break;
             }
         }
+
+        self
     }
 
     fn position_factor(&self, idx: usize) -> u64 {
@@ -212,10 +214,7 @@ fn opposite(dir: u8) -> u8 {
 }
 
 pub fn part_one(input: &str) -> u64 {
-    let mut grid = parse(input);
-    grid.propagate();
-
-    grid.sum_position_factors()
+    parse(input).propagate().sum_position_factors()
 }
 
 pub fn part_two(_input: &str) -> u64 {
@@ -238,7 +237,9 @@ mod tests {
 
     #[test]
     fn part_two() {
-        assert_eq!(super::part_two(&example(DAY, None)), 0);
+        assert_eq!(super::part_two(&example(DAY, None)), 662985);
+        assert_eq!(super::part_two(&example(DAY, 2)), 50104);
+        assert_eq!(super::part_two(&example(DAY, 3)), 2663193);
         assert_eq!(super::part_two(&real(DAY)), 0);
     }
 }
