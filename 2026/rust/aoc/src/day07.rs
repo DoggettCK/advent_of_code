@@ -1,4 +1,4 @@
-//! https://adventofcode.com/2026/day/7
+//! <https://adventofcode.com/2026/day/7>
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -190,10 +190,13 @@ fn solve(input: &str) -> HashMap<String, (i64, i64)> {
         .filter_map(|(name, i)| located.get(&i).map(|&p| (name, p)))
         .collect()
 }
+
+#[must_use]
 pub fn part_one(input: &str) -> (i64, i64) {
     solve(input)["SHOVEL"]
 }
 
+#[must_use]
 pub fn part_two(input: &str) -> (i64, i64) {
     solve(input)["X"]
 }
@@ -206,13 +209,13 @@ mod tests {
 
     #[test]
     fn part_one() {
-        assert_eq!(super::part_one(&example(DAY, None)), (10185, 13797));
-        assert_eq!(super::part_one(&real(DAY)), (16928, 11365));
+        assert_eq!(super::part_one(&example(DAY, None)), (10_185, 13_797));
+        assert_eq!(super::part_one(&real(DAY)), (16_928, 11_365));
     }
 
     #[test]
     fn part_two() {
         // assert_eq!(super::part_two(&example(DAY, None)), (0, 0));
-        assert_eq!(super::part_two(&real(DAY)), (18939, 17049));
+        assert_eq!(super::part_two(&real(DAY)), (18_939, 17_049));
     }
 }

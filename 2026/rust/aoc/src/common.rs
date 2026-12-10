@@ -4,6 +4,7 @@
 //! they can be used from a day's `part_one`/`part_two` or from its tests.
 
 /// Non-empty lines of the input.
+#[must_use]
 pub fn lines(input: &str) -> Vec<&str> {
     input.lines().filter(|line| !line.is_empty()).collect()
 }
@@ -14,6 +15,11 @@ pub fn ints(input: &str) -> Vec<Vec<i64>> {
 }
 
 /// Every integer on the first non-empty line.
+///
+/// # Panics
+///
+/// If `input` has no non-empty lines, or an integer doesn't fit in `i64`.
+#[must_use]
 pub fn int_line(input: &str) -> Vec<i64> {
     let first = input
         .lines()
@@ -26,6 +32,11 @@ pub fn int_line(input: &str) -> Vec<i64> {
 /// Every integer in `line`, in order, ignoring anything else. A `-` directly
 /// before a digit makes it negative (same as the Elixir `~r/-?\d+/`), so
 /// `"3-4"` parses as `[3, -4]`.
+///
+/// # Panics
+///
+/// If an integer doesn't fit in `i64`.
+#[must_use]
 pub fn parse_ints(line: &str) -> Vec<i64> {
     let bytes = line.as_bytes();
     let mut nums = Vec::new();

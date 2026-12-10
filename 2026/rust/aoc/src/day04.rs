@@ -1,5 +1,6 @@
-//! https://adventofcode.com/2026/day/4
+//! <https://adventofcode.com/2026/day/4>
 
+#[must_use]
 pub fn part_one(input: &str) -> usize {
     input
         .lines()
@@ -9,6 +10,7 @@ pub fn part_one(input: &str) -> usize {
         .sum()
 }
 
+#[must_use]
 pub fn part_two(input: &str) -> usize {
     let bytes: Vec<u8> = input.bytes().filter(|b| b"?roygbv".contains(b)).collect();
 
@@ -47,13 +49,13 @@ mod tests {
         assert_eq!(super::part_one("???"), 1);
         assert_eq!(super::part_one(&example(DAY, None)), 16);
         assert_eq!(super::part_one(&example(DAY, 1)), 31);
-        assert_eq!(super::part_one(&real(DAY)), 7893);
+        assert_eq!(super::part_one(&real(DAY)), 7_893);
     }
 
     #[test]
     fn part_two() {
         assert_eq!(super::part_two(&example(DAY, None)), 29);
         assert_eq!(super::part_two(&example(DAY, 1)), 16);
-        assert_eq!(super::part_two(&real(DAY)), 1995);
+        assert_eq!(super::part_two(&real(DAY)), 1_995);
     }
 }

@@ -1,14 +1,16 @@
-//! https://adventofcode.com/2026/day/3
+//! <https://adventofcode.com/2026/day/3>
 
 use std::collections::HashSet;
 
 use crate::common::lines;
 
+#[must_use]
 pub fn part_one(input: &str) -> u64 {
     // axis-aligned squares have 45-degree diagonals
     count_squares(input, |dr, dc| dr == dc)
 }
 
+#[must_use]
 pub fn part_two(input: &str) -> u64 {
     // any diagonal is fine
     count_squares(input, |_, _| true)
@@ -55,7 +57,7 @@ fn parse(input: &str) -> HashSet<(isize, isize)> {
             line.chars()
                 .enumerate()
                 .filter(|&(_, ch)| ch == '#')
-                .map(move |(c, _)| (r as isize, c as isize))
+                .map(move |(c, _)| (r.cast_signed(), c.cast_signed()))
         })
         .collect()
 }

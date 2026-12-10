@@ -1,4 +1,4 @@
-//! https://adventofcode.com/2026/day/2
+//! <https://adventofcode.com/2026/day/2>
 
 const COLORS: &str = "roygbv";
 const RED: usize = 0;
@@ -15,6 +15,7 @@ fn distance(from: usize, to: usize) -> u64 {
     ((to + 5 - from) % 6 + 1) as u64
 }
 
+#[must_use]
 pub fn part_one(input: &str) -> u64 {
     let mut current = RED;
     let mut total = 0;
@@ -27,6 +28,7 @@ pub fn part_one(input: &str) -> u64 {
     total
 }
 
+#[must_use]
 pub fn part_two(input: &str) -> u64 {
     let mut counts = [0u64; 6];
     let mut current = RED;
@@ -59,7 +61,7 @@ mod tests {
         assert_eq!(super::part_one(&example(DAY, None)), 11);
         assert_eq!(super::part_one("vbgyor"), 30);
         assert_eq!(super::part_one("vvvvvv"), 35);
-        assert_eq!(super::part_one(&real(DAY)), 3559);
+        assert_eq!(super::part_one(&real(DAY)), 3_559);
     }
 
     #[test]
@@ -69,6 +71,6 @@ mod tests {
         assert_eq!(super::part_two("vrvbvg"), 33);
         assert_eq!(super::part_two("groovyyoyo"), 55);
         assert_eq!(super::part_two("roygbvroygbvroygbv"), 103);
-        assert_eq!(super::part_two(&real(DAY)), 5833);
+        assert_eq!(super::part_two(&real(DAY)), 5_833);
     }
 }

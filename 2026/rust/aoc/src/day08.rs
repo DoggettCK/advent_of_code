@@ -1,4 +1,4 @@
-//! https://adventofcode.com/2026/day/8
+//! <https://adventofcode.com/2026/day/8>
 
 const PART_ONE_OFFSET: u64 = 0;
 const PART_TWO_OFFSET: u64 = 100_000_000_000_000;
@@ -29,16 +29,16 @@ fn triangular_root(q: u64) -> u64 {
 }
 
 fn char_at(seed: &[u8], mut p: u64) -> u8 {
-    let l = seed.len() as u64;
+    let seed_len = seed.len() as u64;
 
-    while p >= l {
-        let q = p - l; // distance past end of seed
+    while p >= seed_len {
+        let q = p - seed_len; // distance past end of seed
         let n = triangular_root(q);
         let j = q - n * (n + 1) / 2; // how far into block n are we?
         p = 2 * n - j; // block n is chars[n..=2n] reversed
     }
 
-    seed[p as usize]
+    seed[usize::try_from(p).expect("p < seed.len() after the loop")]
 }
 
 fn solve(input: &str, offset: u64) -> String {
@@ -50,10 +50,12 @@ fn solve(input: &str, offset: u64) -> String {
         .collect()
 }
 
+#[must_use]
 pub fn part_one(input: &str) -> String {
     solve(input, PART_ONE_OFFSET)
 }
 
+#[must_use]
 pub fn part_two(input: &str) -> String {
     solve(input, PART_TWO_OFFSET)
 }

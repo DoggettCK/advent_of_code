@@ -1,4 +1,4 @@
-//! https://adventofcode.com/2026/day/6
+//! <https://adventofcode.com/2026/day/6>
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -118,8 +118,8 @@ fn bfs(adjacency: &Graph, start: u16) -> HashMap<u16, usize> {
 /// corner, then find the distances from each, and use those to figure out the row/column for each
 /// vertex in the adjacency graph.
 fn place(adjacency: &Graph) -> HashMap<u16, Point> {
-    let n = adjacency.len().isqrt();
-    let last = n - 1;
+    let side = adjacency.len().isqrt();
+    let last = side - 1;
 
     let corners: Vec<u16> = adjacency
         .iter()
@@ -137,20 +137,28 @@ fn place(adjacency: &Graph) -> HashMap<u16, Point> {
 
     adjacency
         .keys()
-        .map(|v| {
-            let r = ((dist_a[v] + dist_b[v] - last) / 2) as i64;
-            let c = ((dist_a[v] + last - dist_b[v]) / 2) as i64;
+        .map(|vertex| {
+            let r = (dist_a[vertex] + dist_b[vertex] - last) / 2;
+            let c = (dist_a[vertex] + last - dist_b[vertex]) / 2;
 
-            (*v, (r, c))
+            (*vertex, (to_i64(r), to_i64(c)))
         })
         .collect()
 }
 
+fn to_i64(n: usize) -> i64 {
+    i64::try_from(n).expect("grid coordinate fits in i64")
+}
+
+/// # Panics
+///
+/// If no vertex sits at the center of the grid.
+#[must_use]
 pub fn part_one(input: &str) -> u16 {
     let adjacency = parse(input);
     let n = adjacency.len().isqrt();
     let positions = place(&adjacency);
-    let center = ((n / 2) as i64, (n / 2) as i64);
+    let center = (to_i64(n / 2), to_i64(n / 2));
 
     positions
         .iter()
@@ -159,6 +167,7 @@ pub fn part_one(input: &str) -> u16 {
         .expect("no vertex at the center")
 }
 
+#[must_use]
 pub fn part_two(input: &str, targets: &[(u16, Point)], target_light: u16) -> Point {
     let adjacency = parse(input);
     let positions = place(&adjacency);
@@ -177,7 +186,7 @@ mod tests {
     #[test]
     fn part_one() {
         assert_eq!(super::part_one(&example(DAY, None)), 6);
-        assert_eq!(super::part_one(&real(DAY)), 1024);
+        assert_eq!(super::part_one(&real(DAY)), 1_024);
     }
 
     #[test]
@@ -194,7 +203,7 @@ mod tests {
             super::part_two(
                 &real(DAY),
                 &[(1, (47, 30)), (2, (29, 59)), (3, (56, 35))],
-                2026
+                2_026
             ),
             (34, 52)
         );

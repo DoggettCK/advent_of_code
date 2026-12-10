@@ -1,4 +1,4 @@
-//! https://adventofcode.com/2026/day/10
+//! <https://adventofcode.com/2026/day/10>
 
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashSet, VecDeque};
@@ -175,10 +175,12 @@ fn regions(input: &str) -> impl Iterator<Item = Grid> + '_ {
     input.split("\n\n").map(Grid::parse)
 }
 
+#[must_use]
 pub fn part_one(input: &str) -> u64 {
     regions(input).map(|grid| grid.total_distance()).product()
 }
 
+#[must_use]
 pub fn part_two(input: &str) -> u64 {
     regions(input)
         .map(|grid| grid.fewest_broadcasts())

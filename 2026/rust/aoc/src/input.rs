@@ -12,6 +12,7 @@ pub fn example(day: u8, n: impl Into<Option<u8>>) -> String {
     }
 }
 
+#[must_use]
 pub fn real(day: u8) -> String {
     read(day, "real")
 }

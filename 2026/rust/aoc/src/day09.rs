@@ -1,4 +1,4 @@
-//! https://adventofcode.com/2026/day/9
+//! <https://adventofcode.com/2026/day/9>
 
 use std::fmt;
 
@@ -72,8 +72,7 @@ impl From<char> for Cell {
             '.' => Cell::Damaged,
             _ => SHAPES
                 .into_iter()
-                .find(|&(_, symbol, _)| symbol == c)
-                .map(|(dirs, _, _)| Cell::Trace(dirs))
+                .find_map(|(dirs, symbol, _)| (symbol == c).then_some(Cell::Trace(dirs)))
                 .unwrap_or_else(|| panic!("Unexpected character in input: {c:?}")),
         }
     }
@@ -101,10 +100,9 @@ impl Grid {
 
     fn edge(&self, idx: usize, dir: u8) -> Connectable {
         match self.cells[self.neighbor(idx, dir)] {
-            Cell::Wall => Connectable::No,
             Cell::Damaged => Connectable::Unknown,
             Cell::Trace(dirs) if dirs & opposite(dir) != 0 => Connectable::Yes,
-            Cell::Trace(_) => Connectable::No,
+            Cell::Wall | Cell::Trace(_) => Connectable::No,
         }
     }
 
@@ -273,9 +271,7 @@ impl Grid {
     }
 
     fn search(self, seeds: Vec<usize>, mut loop_starts: Vec<usize>) -> Option<Self> {
-        let Some((grid, forced)) = self.propagate(seeds) else {
-            return None;
-        };
+        let (grid, forced) = self.propagate(seeds)?;
 
         loop_starts.extend(forced);
 
@@ -323,6 +319,10 @@ fn opposite(dir: u8) -> u8 {
     }
 }
 
+/// # Panics
+///
+/// If the input's constraints contradict each other.
+#[must_use]
 pub fn part_one(input: &str) -> u64 {
     Grid::parse(input)
         .propagate_all()
@@ -330,6 +330,10 @@ pub fn part_one(input: &str) -> u64 {
         .printing_time()
 }
 
+/// # Panics
+///
+/// If no single closed loop fits the input.
+#[must_use]
 pub fn part_two(input: &str) -> u64 {
     Grid::parse(input)
         .solve()
@@ -345,17 +349,17 @@ mod tests {
 
     #[test]
     fn part_one() {
-        assert_eq!(super::part_one(&example(DAY, None)), 290521);
-        assert_eq!(super::part_one(&example(DAY, 2)), 50104);
-        assert_eq!(super::part_one(&example(DAY, 3)), 1853455);
-        assert_eq!(super::part_one(&real(DAY)), 8008943636);
+        assert_eq!(super::part_one(&example(DAY, None)), 290_521);
+        assert_eq!(super::part_one(&example(DAY, 2)), 50_104);
+        assert_eq!(super::part_one(&example(DAY, 3)), 1_853_455);
+        assert_eq!(super::part_one(&real(DAY)), 8_008_943_636);
     }
 
     #[test]
     fn part_two() {
-        assert_eq!(super::part_two(&example(DAY, None)), 662985);
-        assert_eq!(super::part_two(&example(DAY, 2)), 50104);
-        assert_eq!(super::part_two(&example(DAY, 3)), 2663193);
-        assert_eq!(super::part_two(&real(DAY)), 8781517763);
+        assert_eq!(super::part_two(&example(DAY, None)), 662_985);
+        assert_eq!(super::part_two(&example(DAY, 2)), 50_104);
+        assert_eq!(super::part_two(&example(DAY, 3)), 2_663_193);
+        assert_eq!(super::part_two(&real(DAY)), 8_781_517_763);
     }
 }

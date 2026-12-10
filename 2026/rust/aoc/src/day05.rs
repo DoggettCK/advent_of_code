@@ -1,4 +1,4 @@
-//! https://adventofcode.com/2026/day/5
+//! <https://adventofcode.com/2026/day/5>
 
 use std::collections::HashSet;
 
@@ -63,7 +63,7 @@ impl std::str::FromStr for Button {
 /// when the press limit is hit, or when a round finds nothing new. A press whose result would go
 /// over `MAX_VALUE` does nothing, so those results are dropped. That cap also guarantees the search
 /// eventually ends.
-fn reachable_sum(buttons: Vec<Button>, max_presses: usize) -> u64 {
+fn reachable_sum(buttons: &[Button], max_presses: usize) -> u64 {
     let mut seen = HashSet::from([0]);
     let mut frontier = vec![0];
 
@@ -90,14 +90,16 @@ fn parse_buttons(input: &str) -> Vec<Button> {
         .collect()
 }
 
+#[must_use]
 pub fn part_one(input: &str) -> u64 {
     let buttons = parse_buttons(input);
-    reachable_sum(buttons, 3)
+    reachable_sum(&buttons, 3)
 }
 
+#[must_use]
 pub fn part_two(input: &str) -> u64 {
     let buttons = parse_buttons(input);
-    reachable_sum(buttons, usize::MAX)
+    reachable_sum(&buttons, usize::MAX)
 }
 
 #[cfg(test)]
@@ -108,13 +110,13 @@ mod tests {
 
     #[test]
     fn part_one() {
-        assert_eq!(super::part_one(&example(DAY, None)), 4268);
-        assert_eq!(super::part_one(&real(DAY)), 23972);
+        assert_eq!(super::part_one(&example(DAY, None)), 4_268);
+        assert_eq!(super::part_one(&real(DAY)), 23_972);
     }
 
     #[test]
     fn part_two() {
-        assert_eq!(super::part_two(&example(DAY, None)), 35332647);
-        assert_eq!(super::part_two(&real(DAY)), 41361389);
+        assert_eq!(super::part_two(&example(DAY, None)), 35_332_647);
+        assert_eq!(super::part_two(&real(DAY)), 41_361_389);
     }
 }

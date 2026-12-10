@@ -1,10 +1,10 @@
-//! https://adventofcode.com/2026/day/1
+//! <https://adventofcode.com/2026/day/1>
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
 use crate::common::parse_ints;
 
-/// Product of the first 'k` ids after sorting them by how often they appear,
+/// Product of the first `k` ids after sorting them by how often they appear,
 /// with `compare` deciding the ordering of the counts, i.e. k-highest or
 /// k-lowest.
 fn product_by_count(input: &str, k: usize, compare: impl Fn(&u64, &u64) -> Ordering) -> u64 {
@@ -24,10 +24,12 @@ fn product_by_count(input: &str, k: usize, compare: impl Fn(&u64, &u64) -> Order
         .product()
 }
 
+#[must_use]
 pub fn part_one(input: &str) -> u64 {
     product_by_count(input, 3, |a, b| b.cmp(a)) // highest count first
 }
 
+#[must_use]
 pub fn part_two(input: &str) -> u64 {
     product_by_count(input, 3, u64::cmp) // lowest count first
 }
@@ -40,13 +42,13 @@ mod tests {
 
     #[test]
     fn part_one() {
-        assert_eq!(super::part_one(&example(DAY, None)), 186276);
-        assert_eq!(super::part_one(&real(DAY)), 239018234);
+        assert_eq!(super::part_one(&example(DAY, None)), 186_276);
+        assert_eq!(super::part_one(&real(DAY)), 239_018_234);
     }
 
     #[test]
     fn part_two() {
-        assert_eq!(super::part_two(&example(DAY, None)), 193050);
-        assert_eq!(super::part_two(&real(DAY)), 136246968);
+        assert_eq!(super::part_two(&example(DAY, None)), 193_050);
+        assert_eq!(super::part_two(&real(DAY)), 136_246_968);
     }
 }

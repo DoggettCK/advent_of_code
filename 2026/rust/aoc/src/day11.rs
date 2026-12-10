@@ -1,9 +1,11 @@
-//! https://adventofcode.com/2026/day/11
+//! <https://adventofcode.com/2026/day/11>
 
+#[must_use]
 pub fn part_one(_input: &str) -> u64 {
     todo!()
 }
 
+#[must_use]
 pub fn part_two(_input: &str) -> u64 {
     todo!()
 }
