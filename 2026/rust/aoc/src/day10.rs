@@ -1,6 +1,7 @@
 //! https://adventofcode.com/2026/day/10
 
-use std::collections::VecDeque;
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashSet, VecDeque};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Cell {
@@ -90,6 +91,82 @@ impl Grid {
             })
             .sum()
     }
+
+    /// `tables[k][cell]` is the distance from `cell` to robot `k`'s shelter.
+    /// Moves are reversible, so a BFS *from* the shelter gives the distance
+    /// *to* it.
+    fn shelter_distances(&self) -> Vec<Vec<Option<u64>>> {
+        self.shelters
+            .iter()
+            .map(|&shelter| self.distances(shelter))
+            .collect()
+    }
+
+    /// How far is the furthest robot in a grid from its shelter?
+    fn heuristic(tables: &[Vec<Option<u64>>], state: &[usize]) -> u64 {
+        tables
+            .iter()
+            .zip(state)
+            .map(|(table, &pos)| table[pos].expect("robot never leaves its shelter's compartment"))
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// Fewest broadcast moves that leave every robot in its own shelter at the same time.
+    ///
+    /// Uses A* search with a heuristic that is the maximum distance of any
+    /// robot to its shelter. One position per robot/shelter, stored in the same
+    /// order. Each instruction moves every robot one step in the same
+    /// direction. Robots facing a wall stay put.
+    ///
+    /// The heuristic (furthest robot's distance to its shelter) is consistent
+    /// because every instruction moves each robot at most one step, so `h`
+    /// changes by at most 1 per move, so the first time a state is popped, it's
+    /// been reached by its cheapest path, so a plain `visited` set is enough.
+    ///
+    /// # Panics
+    ///
+    /// If no instruction sequence can put every robot in its shelter, which
+    /// shouldn't happen with the given input.
+    fn a_star(&self) -> u64 {
+        let tables = self.shelter_distances();
+        let h = |state: &[usize]| Self::heuristic(&tables, state);
+
+        let start = self.robots.clone();
+        let mut visited = HashSet::new();
+        // `Reverse` makes the max-heap pop the smallest `f = g + h` first.
+        let mut queue = BinaryHeap::from([Reverse((h(&start), 0, start))]);
+
+        while let Some(Reverse((_, g, state))) = queue.pop() {
+            if !visited.insert(state.clone()) {
+                continue;
+            }
+
+            if state == self.shelters {
+                return g;
+            }
+
+            for dir in 0..4 {
+                let next_state: Vec<usize> = state
+                    .iter()
+                    .map(|&pos| {
+                        let target = self.neighbors(pos)[dir];
+                        if self.cells[target] == Cell::Wall {
+                            pos
+                        } else {
+                            target
+                        }
+                    })
+                    .collect();
+
+                if !visited.contains(&next_state) {
+                    queue.push(Reverse((g + 1 + h(&next_state), g + 1, next_state)));
+                }
+            }
+        }
+
+        panic!("no broadcast sequence puts every robot in its shelter")
+    }
 }
 
 pub fn part_one(input: &str) -> u64 {
@@ -100,8 +177,12 @@ pub fn part_one(input: &str) -> u64 {
         .product()
 }
 
-pub fn part_two(_input: &str) -> u64 {
-    todo!()
+pub fn part_two(input: &str) -> u64 {
+    input
+        .split("\n\n")
+        .map(Grid::parse)
+        .map(|grid| grid.a_star())
+        .product()
 }
 
 #[cfg(test)]
@@ -118,7 +199,7 @@ mod tests {
 
     #[test]
     fn part_two() {
-        assert_eq!(super::part_two(&example(DAY, None)), 0);
-        assert_eq!(super::part_two(&real(DAY)), 0);
+        assert_eq!(super::part_two(&example(DAY, None)), 11424);
+        assert_eq!(super::part_two(&real(DAY)), 591847776);
     }
 }
