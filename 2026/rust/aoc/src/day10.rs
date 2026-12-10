@@ -10,7 +10,7 @@ enum Cell {
     Shelter,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 struct Grid {
     cells: Vec<Cell>,
     width: usize,
@@ -57,7 +57,9 @@ impl Grid {
         }
     }
 
-    /// Relies on border wall around entire grid, which the input matches.
+    /// Indices to cells in up, right, down, left order. Callers index by
+    /// direction, so the order must stay fixed. Relies on border wall around
+    /// entire grid, which the input matches.
     fn neighbors(&self, idx: usize) -> [usize; 4] {
         let w = self.width;
         [idx - w, idx + 1, idx + w, idx - 1]
@@ -112,23 +114,22 @@ impl Grid {
             .unwrap_or(0)
     }
 
-    /// Fewest broadcast moves that leave every robot in its own shelter at the same time.
+    /// Fewest broadcast instructions that leave every robot in its own shelter
+    /// at the same time.
     ///
-    /// Uses A* search with a heuristic that is the maximum distance of any
-    /// robot to its shelter. One position per robot/shelter, stored in the same
-    /// order. Each instruction moves every robot one step in the same
-    /// direction. Robots facing a wall stay put.
+    /// A* over joint states. One position per robot, in the same order as
+    /// `shelters`. Each instruction moves every robot one step in the same
+    /// direction. Robots facing a wall don't move.
     ///
-    /// The heuristic (furthest robot's distance to its shelter) is consistent
-    /// because every instruction moves each robot at most one step, so `h`
-    /// changes by at most 1 per move, so the first time a state is popped, it's
-    /// been reached by its cheapest path, so a plain `visited` set is enough.
+    /// The heuristic (furthest robot's distance to its shelter) is consistent.
+    /// One instruction moves each robot at most one step, so `h` changes by at
+    /// most 1. The first pop of a state is therefore its cheapest, and a plain
+    /// `visited` set is enough.
     ///
     /// # Panics
     ///
-    /// If no instruction sequence can put every robot in its shelter, which
-    /// shouldn't happen with the given input.
-    fn a_star(&self) -> u64 {
+    /// If no instruction sequence can put every robot in its shelter.
+    fn fewest_broadcasts(&self) -> u64 {
         let tables = self.shelter_distances();
         let h = |state: &[usize]| Self::heuristic(&tables, state);
 
@@ -147,17 +148,7 @@ impl Grid {
             }
 
             for dir in 0..4 {
-                let next_state: Vec<usize> = state
-                    .iter()
-                    .map(|&pos| {
-                        let target = self.neighbors(pos)[dir];
-                        if self.cells[target] == Cell::Wall {
-                            pos
-                        } else {
-                            target
-                        }
-                    })
-                    .collect();
+                let next_state: Vec<usize> = state.iter().map(|&pos| self.step(pos, dir)).collect();
 
                 if !visited.contains(&next_state) {
                     queue.push(Reverse((g + 1 + h(&next_state), g + 1, next_state)));
@@ -167,21 +158,30 @@ impl Grid {
 
         panic!("no broadcast sequence puts every robot in its shelter")
     }
+
+    /// Where `pos` ends up after one move in direction `dir`. Walls block movement.
+    fn step(&self, pos: usize, dir: usize) -> usize {
+        let target = self.neighbors(pos)[dir];
+
+        if self.cells[target] == Cell::Wall {
+            pos
+        } else {
+            target
+        }
+    }
+}
+
+fn regions(input: &str) -> impl Iterator<Item = Grid> + '_ {
+    input.split("\n\n").map(Grid::parse)
 }
 
 pub fn part_one(input: &str) -> u64 {
-    input
-        .split("\n\n")
-        .map(Grid::parse)
-        .map(|grid| grid.total_distance())
-        .product()
+    regions(input).map(|grid| grid.total_distance()).product()
 }
 
 pub fn part_two(input: &str) -> u64 {
-    input
-        .split("\n\n")
-        .map(Grid::parse)
-        .map(|grid| grid.a_star())
+    regions(input)
+        .map(|grid| grid.fewest_broadcasts())
         .product()
 }
 
@@ -193,13 +193,13 @@ mod tests {
 
     #[test]
     fn part_one() {
-        assert_eq!(super::part_one(&example(DAY, None)), 48384);
-        assert_eq!(super::part_one(&real(DAY)), 30468096000);
+        assert_eq!(super::part_one(&example(DAY, None)), 48_384);
+        assert_eq!(super::part_one(&real(DAY)), 30_468_096_000);
     }
 
     #[test]
     fn part_two() {
-        assert_eq!(super::part_two(&example(DAY, None)), 11424);
-        assert_eq!(super::part_two(&real(DAY)), 591847776);
+        assert_eq!(super::part_two(&example(DAY, None)), 11_424);
+        assert_eq!(super::part_two(&real(DAY)), 591_847_776);
     }
 }
