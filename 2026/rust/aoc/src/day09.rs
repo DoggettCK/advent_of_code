@@ -216,7 +216,7 @@ impl Grid {
                 continue;
             };
 
-            let first = dirs & dirs.wrapping_neg();
+            let first = dirs.isolate_lowest_one();
             let second = dirs ^ first;
 
             match self.walk(idx, first, &mut visited) {
