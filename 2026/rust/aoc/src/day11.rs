@@ -2,7 +2,8 @@
 
 use std::collections::BTreeMap;
 
-const INF: i128 = 1_000_000_000_000_000_000_000_000_000_000; // 1e30
+const INF: i128 = 10i128.pow(30);
+const TARGET: i128 = 2_026;
 
 #[derive(Debug, Copy, Clone)]
 struct Segment {
@@ -43,62 +44,92 @@ impl Segment {
 
 #[derive(Debug, Copy, Clone)]
 enum Comparator {
-    GreaterThan(i64),
-    LessThan(i64),
+    GreaterThan(i128),
+    LessThan(i128),
+}
+
+impl Comparator {
+    fn holds(self, acc: i128) -> bool {
+        match self {
+            Comparator::GreaterThan(t) => acc > t,
+            Comparator::LessThan(t) => acc < t,
+        }
+    }
+
+    /// ((no-fire range), (fire range)), both inclusive
+    fn ranges(self) -> ((i128, i128), (i128, i128)) {
+        match self {
+            Comparator::GreaterThan(t) => ((-INF, t), (t + 1, INF)),
+            Comparator::LessThan(t) => ((t, INF), (-INF, t - 1)),
+        }
+    }
 }
 
 #[derive(Debug, Copy, Clone)]
-enum Command {
-    Add(i64),
-    Subtract(i64),
-    ConditionalAdd(i64, Comparator),
-    ConditionalSubtract(i64, Comparator),
+enum Op {
+    Add(i128), // acc = acc + c
+    Sub(i128), // acc = c - acc
+}
+
+impl Op {
+    fn apply(self, acc: i128) -> i128 {
+        match self {
+            Op::Add(c) => acc + c,
+            Op::Sub(c) => c - acc,
+        }
+    }
+
+    fn apply_segment(self, s: Segment) -> Segment {
+        match self {
+            Op::Add(c) => s.shift(c),
+            Op::Sub(c) => s.reflect(c),
+        }
+    }
+}
+
+#[derive(Debug, Copy, Clone)]
+struct Command {
+    op: Op,
+    cond: Option<Comparator>, // None = always fires
+}
+
+fn parse_op(s: &str) -> Op {
+    if let Some(v) = s.strip_prefix("acc = acc + ") {
+        Op::Add(v.parse().unwrap())
+    } else if let Some(v) = s
+        .strip_prefix("acc = ")
+        .and_then(|r| r.strip_suffix(" - acc"))
+    {
+        Op::Sub(v.parse().unwrap())
+    } else {
+        panic!("invalid command: {s}")
+    }
+}
+
+fn parse_comparator(s: &str) -> Comparator {
+    if let Some(v) = s.strip_prefix("> ") {
+        Comparator::GreaterThan(v.parse().unwrap())
+    } else if let Some(v) = s.strip_prefix("< ") {
+        Comparator::LessThan(v.parse().unwrap())
+    } else {
+        panic!("invalid comparison: {s}")
+    }
 }
 
 fn parse(input: &str) -> Vec<Command> {
-    let mut commands = vec![];
-
-    for line in input.lines() {
-        let command: Command = match line.split_once(" if acc ") {
-            Some((op, cond)) => {
-                let comparator: Comparator;
-
-                if let Some(conditional) = cond.strip_prefix("> ") {
-                    comparator = Comparator::GreaterThan(conditional.parse().unwrap());
-                } else if let Some(conditional) = cond.strip_prefix("< ") {
-                    comparator = Comparator::LessThan(conditional.parse().unwrap());
-                } else {
-                    panic!("invalid comparison statement")
-                }
-
-                if let Some(value) = op.strip_prefix("acc = acc + ") {
-                    Command::ConditionalAdd(value.parse().unwrap(), comparator)
-                } else if let Some(value) = op
-                    .strip_prefix("acc = ")
-                    .and_then(|r| r.strip_suffix(" - acc"))
-                {
-                    Command::ConditionalSubtract(value.parse().unwrap(), comparator)
-                } else {
-                    panic!("invalid command: {op}");
-                }
+    input
+        .lines()
+        .map(|line| {
+            let (op, cond) = match line.split_once(" if acc ") {
+                Some((op, cond)) => (op, Some(parse_comparator(cond))),
+                None => (line, None),
+            };
+            Command {
+                op: parse_op(op),
+                cond,
             }
-            _ => {
-                if let Some(value) = line.strip_prefix("acc = acc + ") {
-                    Command::Add(value.parse().unwrap())
-                } else if let Some(value) = line
-                    .strip_prefix("acc = ")
-                    .and_then(|r| r.strip_suffix(" - acc"))
-                {
-                    Command::Subtract(value.parse().unwrap())
-                } else {
-                    panic!("invalid command: {line}");
-                }
-            }
-        };
-        commands.push(command);
-    }
-
-    commands
+        })
+        .collect()
 }
 
 /// Turn possibly-overlapping segments into disjoint ones, summing the multiplicities where they
@@ -139,32 +170,19 @@ fn merge(segments: &[Segment]) -> Vec<Segment> {
     out
 }
 
-/// One conditional command: the non-firing half stays put, the firing half goes through `apply`,
-/// then the two are merged.
-fn conditional_step(
-    segments: &[Segment],
-    cmp: Comparator,
-    apply: impl Fn(Segment) -> Segment,
-) -> Vec<Segment> {
-    // ((no-fire range), (fire range)), both inclusive
-    let ((nf_lo, nf_hi), (f_lo, f_hi)) = match cmp {
-        Comparator::GreaterThan(t) => {
-            let t = i128::from(t);
-            ((-INF, t), (t + 1, INF))
-        }
-        Comparator::LessThan(t) => {
-            let t = i128::from(t);
-            ((t, INF), (-INF, t - 1))
-        }
-    };
+/// One conditional command: the non-firing half stays put, the firing half goes through `op`, then
+/// the two are merged.
+fn conditional_step(segments: &[Segment], cmp: Comparator, op: Op) -> Vec<Segment> {
+    let ((nf_lo, nf_hi), (f_lo, f_hi)) = cmp.ranges();
 
     let mut pieces = Vec::with_capacity(segments.len() * 2);
+
     for &segment in segments {
         if let Some(a) = segment.clip(nf_lo, nf_hi) {
             pieces.push(a);
         }
         if let Some(b) = segment.clip(f_lo, f_hi) {
-            pieces.push(apply(b));
+            pieces.push(op.apply_segment(b));
         }
     }
 
@@ -172,51 +190,29 @@ fn conditional_step(
 }
 
 #[must_use]
-pub fn part_one(input: &str) -> i64 {
-    let commands = parse(input);
-    let mut acc = 2_026;
-
-    for command in commands {
-        match command {
-            Command::Add(val) => acc += val,
-            Command::Subtract(val) => acc = val - acc,
-            Command::ConditionalAdd(val, comparator) => match comparator {
-                Comparator::GreaterThan(gt_val) if acc > gt_val => acc += val,
-                Comparator::LessThan(lt_val) if acc < lt_val => acc += val,
-                _ => {}
-            },
-            Command::ConditionalSubtract(val, comparator) => match comparator {
-                Comparator::GreaterThan(gt_val) if acc > gt_val => acc = val - acc,
-                Comparator::LessThan(lt_val) if acc < lt_val => acc = val - acc,
-                _ => {}
-            },
+pub fn part_one(input: &str) -> i128 {
+    parse(input).iter().fold(TARGET, |acc, cmd| {
+        if cmd.cond.is_none_or(|c| c.holds(acc)) {
+            cmd.op.apply(acc)
+        } else {
+            acc
         }
-    }
-
-    acc
+    })
 }
 
 #[must_use]
 pub fn part_two(input: &str) -> u128 {
-    const TARGET: i128 = 2_026;
-
     let mut segments = vec![Segment {
         lo: -INF,
         hi: INF,
         mult: 1,
     }];
 
-    for command in parse(input) {
-        segments = match command {
-            // These keep sements disjoint, so no merge is needed.
-            Command::Add(c) => segments.iter().map(|s| s.shift(i128::from(c))).collect(),
-            Command::Subtract(c) => segments.iter().map(|s| s.reflect(i128::from(c))).collect(),
-            Command::ConditionalAdd(c, cmp) => {
-                conditional_step(&segments, cmp, |s| s.shift(i128::from(c)))
-            }
-            Command::ConditionalSubtract(c, cmp) => {
-                conditional_step(&segments, cmp, |s| s.reflect(i128::from(c)))
-            }
+    for cmd in parse(input) {
+        segments = match cmd.cond {
+            // An unconditional op keeps segments disjoint, so no merge is needed.
+            None => segments.iter().map(|&s| cmd.op.apply_segment(s)).collect(),
+            Some(cmp) => conditional_step(&segments, cmp, cmd.op),
         };
     }
 
